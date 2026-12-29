@@ -16,7 +16,7 @@ const getBaseURL = () => {
     ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
   const isProductionDomain =
     typeof window !== "undefined" &&
-    ["qonoqbaggage.uz", "www.qonoqbaggage.uz"].includes(window.location.hostname);
+    ["qonoqbaggage.uz", "www.qonoqbaggage.uz", "baggage-room.vercel.app"].includes(window.location.hostname);
 
   if (
     localDevHost &&
