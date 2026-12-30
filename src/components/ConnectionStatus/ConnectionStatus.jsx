@@ -24,6 +24,7 @@ export default function ConnectionStatus({ t = (value) => value }) {
     let controller = null;
 
     const probe = async () => {
+      if (document.hidden) return;
       if (disposed || !navigator.onLine) {
         if (!disposed) { setBrowserOnline(false); setServerOnline(false); setLatency(null); }
         return;
@@ -41,7 +42,7 @@ export default function ConnectionStatus({ t = (value) => value }) {
         timeout = window.setTimeout(() => { timedOut = true; requestController.abort(); }, 5000);
         const response = await fetch(healthUrl, { signal: requestController.signal, cache: "no-store" });
         if (!response.ok) throw new Error(`Health ${response.status}`);
-        if (disposed) return;
+        if (disposed || controller !== requestController || requestController.signal.aborted) return;
         const value = Math.round(performance.now() - started);
         setLatency(value);
         setServerOnline(true);
@@ -63,11 +64,12 @@ export default function ConnectionStatus({ t = (value) => value }) {
 
     const schedule = () => {
       window.clearInterval(timer);
+      if (document.hidden) { controller?.abort(); return; }
       void probe();
-      timer = window.setInterval(probe, document.hidden ? 60000 : 20000);
+      timer = window.setInterval(probe, 30000);
     };
     const onOnline = () => { setBrowserOnline(true); schedule(); };
-    const onOffline = () => { setBrowserOnline(false); setServerOnline(false); setLatency(null); wasOffline.current = true; };
+    const onOffline = () => { controller?.abort(); setBrowserOnline(false); setServerOnline(false); setLatency(null); wasOffline.current = true; };
     const onVisibility = () => schedule();
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);

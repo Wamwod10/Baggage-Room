@@ -63,7 +63,7 @@ export default function Header({ onMenuClick, onShortcutsOpen }) {
         if (!disposed && !error?.cancelled) setHeaderAlerts([]);
       } finally {
         loading = false;
-        if (!disposed) timerId = window.setTimeout(loadAlerts, document.hidden ? 300000 : 60000);
+        if (!disposed && !document.hidden) timerId = window.setTimeout(loadAlerts, 60000);
       }
     };
 
@@ -84,7 +84,7 @@ export default function Header({ onMenuClick, onShortcutsOpen }) {
   }, [effectiveBranch]);
 
   const safeHeaderAlerts = asArray(headerAlerts);
-  const safeResults = asArray(results);
+  const safeResults = search.trim() === debouncedSearch && debouncedSearch.length >= 2 ? asArray(results) : [];
   const alertCount = safeHeaderAlerts.length;
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
@@ -93,7 +93,7 @@ export default function Header({ onMenuClick, onShortcutsOpen }) {
 
   useEffect(() => {
     const query = debouncedSearch;
-    if (query.length < 2) return undefined;
+    if (query.length < 2 || query !== search.trim()) return undefined;
     const controller = new AbortController();
 
     baggageService
@@ -109,7 +109,7 @@ export default function Header({ onMenuClick, onShortcutsOpen }) {
     return () => {
       controller.abort();
     };
-  }, [debouncedSearch, effectiveBranch]);
+  }, [debouncedSearch, effectiveBranch, search]);
 
   const toggleTheme = () => {
     const settings = settingsService.get();
