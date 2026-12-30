@@ -36,13 +36,8 @@ export default function CurrentShift() {
   const [salesMessage, setSalesMessage] = useState("");
   const salesSendingRef = useRef(false);
 
-  const load = async () => {
-    if (isSuperAdmin && !effectiveBranch) { setData(null); setError(""); setLoading(false); return; }
-    setLoading(true); setError("");
-    try { setData(await shiftService.getOperatorStats(effectiveBranch)); }
-    catch (err) { if (!err?.cancelled) setError(err?.message || "Smena statistikasi yuklanmadi"); }
-    finally { setLoading(false); }
-  };
+  const refreshRef = useRef(null);
+  const load = () => refreshRef.current?.(true);
 
   useEffect(() => {
     if (isSuperAdmin && !effectiveBranch) { setData(null); setError(""); setLoading(false); return undefined; }
@@ -50,35 +45,40 @@ export default function CurrentShift() {
     let timer = null;
     let controller = null;
     let firstLoad = true;
+    setData(null);
+    setLoading(true);
+    setError("");
 
-    const refresh = async () => {
-      if (!active) return;
-      controller?.abort();
-      controller = new AbortController();
-      if (firstLoad) setLoading(true);
+    const refresh = async (manual = false) => {
+      if (!active || controller || (document.hidden && !manual)) return;
+      window.clearTimeout(timer);
+      const request = new AbortController();
+      controller = request;
+      if (firstLoad || manual) setLoading(true);
       setError("");
       try {
-        const value = await shiftService.getOperatorStats(effectiveBranch, { signal: controller.signal });
-        if (active) setData(value);
+        const value = await shiftService.getOperatorStats(effectiveBranch, { signal: request.signal });
+        if (active && !request.signal.aborted) setData(value);
       } catch (err) {
-        if (active && !err?.cancelled) setError(err?.message || "Smena statistikasi yuklanmadi");
+        if (active && !request.signal.aborted && !err?.cancelled) setError(err?.message || "Smena statistikasi yuklanmadi");
       } finally {
+        controller = null;
         if (active) {
           setLoading(false);
           firstLoad = false;
-          timer = window.setTimeout(refresh, document.hidden ? 180000 : 60000);
+          if (!document.hidden) timer = window.setTimeout(refresh, 60000);
         }
       }
     };
 
+    refreshRef.current = refresh;
     const onVisibility = () => {
       window.clearTimeout(timer);
       if (!document.hidden) void refresh();
-      else timer = window.setTimeout(refresh, 180000);
     };
     document.addEventListener("visibilitychange", onVisibility);
     void refresh();
-    return()=>{ active=false; controller?.abort(); window.clearTimeout(timer); document.removeEventListener("visibilitychange", onVisibility); };
+    return () => { active = false; refreshRef.current = null; controller?.abort(); window.clearTimeout(timer); document.removeEventListener("visibilitychange", onVisibility); };
   }, [effectiveBranch, isSuperAdmin]);
   useEffect(() => { const id=window.setInterval(()=>setTick(Date.now()),30000); return()=>window.clearInterval(id); }, []);
 
